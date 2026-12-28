@@ -51,52 +51,72 @@
 		}
 
 
-		/**
-		 * Dispatches a Controller action.
-		 *
-		 * @api
-		 *
-		 * @param string $method The name of the method to be executed.
-		 * @param array  $args   An array of arguments to be passed to the method.
-		 *
-		 * @return Response
-		 * @throws InvalidResponseException
-		 * @throws InvalidMethodException
-		 */
 		public function dispatch ($method, $args = array())
-		{
-			if (is_callable(array($this, $method))) {
-				$response = call_user_func_array(
-					array($this, $method),
-					$args
-				);
-			} else {
-				throw new InvalidMethodException('Invalid controller method ' . $method);
-			}
+                  {
+                          if (! $this->isRoutableAction($method)) {
+                                  throw new InvalidMethodException('Invalid controller method ' . $method);
+                          }
 
-			if ($response instanceof Response) {
-				return $response;
-			} else if (is_string($response)) {
-				return new StringResponse($response);
-			} else {
-				throw new InvalidResponseException('Invalid response.');
-			}
-		}
+                          $response = call_user_func_array(
+                                  array($this, $method),
+                                  $args
+                          );
+
+                          if ($response instanceof Response) {
+                                  return $response;
+                          } else if (is_string($response)) {
+                                  return new StringResponse($response);
+                          } else {
+                                  throw new InvalidResponseException('Invalid response.');
+                          }
+                  }
 
 
-		/**
-		 * Will indicate whether the controller responds to a particular combination of method and arguments.
-		 *
-		 * @api
-		 *
-		 * @param string $method The name of the method to be executed.
-		 * @param array  $args   An array of arguments to be passed to the method.
-		 *
-		 * @return bool true if the controller can respond, false if not
-		 */
-		public function respondsTo ($method, $args = array())
-		{
-			return method_exists($this, $method);
-		}
+                  public function respondsTo ($method, $args = array())
+                  {
+                          return $this->isRoutableAction($method);
+                  }
+
+
+                  /**
+                   * An action is routable only if it is a public, non-static, non-abstract,
+                   * non-magic method that is not declared on this base class.
+                   *
+                   * Visibility must be checked with reflection: is_callable() and
+                   * method_exists() are evaluated from inside the class hierarchy and
+                   * therefore accept protected methods of subclasses.
+                   *
+                   * @param string $method
+                   *
+                   * @return bool
+                   */
+                  protected function isRoutableAction ($method)
+                  {
+                          if (! is_string($method) || ! preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', $method)) {
+                                  return false;
+                          }
+
+                          if (! method_exists($this, $method)) {
+                                  return false;
+                          }
+
+                          $reflection = new \ReflectionMethod($this, $method);
+
+                          if (! $reflection->isPublic()
+                                  || $reflection->isStatic()
+                                  || $reflection->isAbstract()
+                                  || $reflection->isConstructor()
+                                  || $reflection->isDestructor()
+                          ) {
+                                  return false;
+                          }
+
+                          // dispatch(), respondsTo(), __construct() etc. are framework plumbing, never actions
+                          if ($reflection->getDeclaringClass()->getName() === __CLASS__) {
+                                  return false;
+                          }
+
+                          return true;
+                  }	
 	}
 
