@@ -96,6 +96,10 @@
                                   return false;
                           }
 
+			if (in_array(strtolower($method), ['dispatch', 'isroutableaction', 'respondsto'], true)) {
+				return false;
+			}
+
                           if (! method_exists($this, $method)) {
                                   return false;
                           }
